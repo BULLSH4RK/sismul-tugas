@@ -5,9 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Cari dan putar koleksi MP3 lokal dari folder source dengan Sismul."
+      content="Upload dan putar playlist MP3 sendiri dengan LocTune. File tidak dikirim ke server dan hilang saat halaman direfresh."
     />
-    <title>Sismul | Temukan lagu pilihanmu</title>
+    <title>LocTune | Putar playlist MP3-mu</title>
+    <link rel="icon" href="./source/loctune-groove-light.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./style.css" />
     <script src="./app.js" defer></script>
   </head>
@@ -16,23 +17,20 @@
 
     <header class="site-header">
       <div class="header-inner">
-        <a class="wordmark" href="#home" aria-label="Sismul, beranda">sismul</a>
+        <a class="wordmark" href="#home" aria-label="LocTune, beranda">LocTune</a>
 
-        <nav class="primary-nav" aria-label="Navigasi utama">
-          <a href="#home">Beranda</a>
-          <a href="#songs">Lagu</a>
+        <nav class="genre-nav" aria-label="Pilih genre musik">
+          <a href="#genre-hiphop">Hip Hop</a>
+          <a href="#genre-pop">Pop</a>
+          <a href="#genre-rock">Rock</a>
+          <a href="#genre-rnb">R&B</a>
+          <a href="#genre-jazz">Jazz</a>
+          <a href="#genre-electronic">Electronic</a>
+          <a href="#genre-classical">Classical</a>
+          <a href="#genre-lainnya">Lainnya</a>
         </nav>
 
         <div class="header-actions">
-          <button
-            class="saved-toggle"
-            id="saved-toggle"
-            type="button"
-            aria-pressed="false"
-            aria-label="Tampilkan lagu tersimpan"
-          >
-            Simpanan
-          </button>
           <button
             class="theme-toggle"
             id="theme-toggle"
@@ -49,63 +47,130 @@
     <main id="main-content">
       <section class="hero page-width" id="home" aria-labelledby="hero-title">
         <div class="hero-copy">
-          <p class="hero-kicker">Musik dari folder source</p>
-          <h1 id="hero-title">Putar koleksi lagumu.</h1>
+          <h1 id="hero-title">Putar playlistmu.</h1>
           <p class="hero-description">
-            Semua lagu diambil dari file MP3 lokal. Cari judul atau artis, lalu
-            putar langsung dari halaman ini.
+            Upload MP3 sendiri, pilih genre, lalu dengarkan langsung. File tidak dikirim ke server dan akan hilang saat halaman direfresh.
           </p>
-          <a class="primary-button" href="#songs">Pilih lagu</a>
         </div>
 
         <div class="hero-art" aria-hidden="true">
           <div class="sleeve-label">
-            <span>SISMUL</span>
+            <span>LOCTUNE</span>
             <span>FILE LOKAL</span>
           </div>
           <div class="record">
             <span class="record-center"></span>
           </div>
-          <p class="art-caption">putar koleksi sendiri</p>
+          <p class="art-caption">playlist milikmu</p>
         </div>
       </section>
 
-      <section class="collection-section page-width" aria-labelledby="collection-title">
+      <section class="upload-section page-width" aria-labelledby="upload-title">
         <div class="section-intro">
-          <p class="section-index">Koleksi lokal</p>
-          <h2 id="collection-title">Musik yang ada di folder source</h2>
-          <p>Gunakan tombol putar untuk mendengarkan file MP3 di perangkat ini.</p>
+          <h2 id="upload-title">Masukkan MP3mu</h2>
+          <p>Pilih satu atau beberapa file MP3 dari perangkat. Mereka hanya hidup di memori halaman ini.</p>
+        </div>
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="file-input" accept=".mp3,audio/mpeg" multiple hidden />
+          <p class="dropzone-hint">Seret file MP3 ke sini, atau klik untuk memilih</p>
+          <p class="dropzone-count" id="dropzone-count" hidden>0 file siap diputar</p>
+        </div>
+        <div class="upload-messages" id="upload-messages" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="genre-section page-width" id="genre-hiphop" aria-labelledby="genre-hiphop-title">
+        <div class="section-intro">
+          <h2 id="genre-hiphop-title">Hip Hop</h2>
+          <p id="genre-hiphop-desc">Lagu Hip Hop dalam playlistmu.</p>
+        </div>
+        <div class="song-list" id="list-hiphop" aria-busy="true"></div>
+        <div class="empty-state" id="empty-hiphop" hidden>
+          <h3>Belum ada lagu di genre ini.</h3>
+          <p>Upload MP3 dan pilih genre Hip Hop.</p>
         </div>
       </section>
 
-      <section class="song-section page-width" id="songs" aria-labelledby="songs-title">
-        <div class="catalog-heading">
-          <div class="section-intro">
-            <p class="section-index">Daftar putar</p>
-            <h2 id="songs-title">File MP3 kamu</h2>
-            <p>Judul dan artis diambil dari nama file di folder source.</p>
-          </div>
-
-          <div class="search-wrap">
-            <label for="song-search">Cari lagu atau artis</label>
-            <input
-              id="song-search"
-              name="song-search"
-              type="search"
-              placeholder="Cari judul atau artis"
-              autocomplete="off"
-            />
-          </div>
+      <section class="genre-section page-width" id="genre-pop" aria-labelledby="genre-pop-title">
+        <div class="section-intro">
+          <h2 id="genre-pop-title">Pop</h2>
+          <p id="genre-pop-desc">Lagu Pop dalam playlistmu.</p>
         </div>
+        <div class="song-list" id="list-pop" aria-busy="true"></div>
+        <div class="empty-state" id="empty-pop" hidden>
+          <h3>Belum ada lagu di genre ini.</h3>
+          <p>Upload MP3 dan pilih genre Pop.</p>
+        </div>
+      </section>
 
-        <p class="storage-notice" id="storage-notice" role="status" hidden></p>
-        <p class="result-status" id="result-status" role="status" aria-live="polite"></p>
+      <section class="genre-section page-width" id="genre-rock" aria-labelledby="genre-rock-title">
+        <div class="section-intro">
+          <h2 id="genre-rock-title">Rock</h2>
+          <p id="genre-rock-desc">Lagu Rock dalam playlistmu.</p>
+        </div>
+        <div class="song-list" id="list-rock" aria-busy="true"></div>
+        <div class="empty-state" id="empty-rock" hidden>
+          <h3>Belum ada lagu di genre ini.</h3>
+          <p>Upload MP3 dan pilih genre Rock.</p>
+        </div>
+      </section>
 
-        <div class="song-list" id="song-list" aria-busy="true"></div>
-        <div class="empty-state" id="empty-state" hidden>
-          <h3 id="empty-title">Tidak ada lagu yang cocok.</h3>
-          <p id="empty-description">Coba kata kunci lain.</p>
-          <button class="text-button" id="reset-filters" type="button">Atur ulang pencarian</button>
+      <section class="genre-section page-width" id="genre-rnb" aria-labelledby="genre-rnb-title">
+        <div class="section-intro">
+          <h2 id="genre-rnb-title">R&B</h2>
+          <p id="genre-rnb-desc">Lagu R&B dalam playlistmu.</p>
+        </div>
+        <div class="song-list" id="list-rnb" aria-busy="true"></div>
+        <div class="empty-state" id="empty-rnb" hidden>
+          <h3>Belum ada lagu di genre ini.</h3>
+          <p>Upload MP3 dan pilih genre R&B.</p>
+        </div>
+      </section>
+
+      <section class="genre-section page-width" id="genre-jazz" aria-labelledby="genre-jazz-title">
+        <div class="section-intro">
+          <h2 id="genre-jazz-title">Jazz</h2>
+          <p id="genre-jazz-desc">Lagu Jazz dalam playlistmu.</p>
+        </div>
+        <div class="song-list" id="list-jazz" aria-busy="true"></div>
+        <div class="empty-state" id="empty-jazz" hidden>
+          <h3>Belum ada lagu di genre ini.</h3>
+          <p>Upload MP3 dan pilih genre Jazz.</p>
+        </div>
+      </section>
+
+      <section class="genre-section page-width" id="genre-electronic" aria-labelledby="genre-electronic-title">
+        <div class="section-intro">
+          <h2 id="genre-electronic-title">Electronic</h2>
+          <p id="genre-electronic-desc">Lagu Electronic dalam playlistmu.</p>
+        </div>
+        <div class="song-list" id="list-electronic" aria-busy="true"></div>
+        <div class="empty-state" id="empty-electronic" hidden>
+          <h3>Belum ada lagu di genre ini.</h3>
+          <p>Upload MP3 dan pilih genre Electronic.</p>
+        </div>
+      </section>
+
+      <section class="genre-section page-width" id="genre-classical" aria-labelledby="genre-classical-title">
+        <div class="section-intro">
+          <h2 id="genre-classical-title">Classical</h2>
+          <p id="genre-classical-desc">Lagu Classical dalam playlistmu.</p>
+        </div>
+        <div class="song-list" id="list-classical" aria-busy="true"></div>
+        <div class="empty-state" id="empty-classical" hidden>
+          <h3>Belum ada lagu di genre ini.</h3>
+          <p>Upload MP3 dan pilih genre Classical.</p>
+        </div>
+      </section>
+
+      <section class="genre-section page-width" id="genre-lainnya" aria-labelledby="genre-lainnya-title">
+        <div class="section-intro">
+          <h2 id="genre-lainnya-title">Lainnya</h2>
+          <p id="genre-lainnya-desc">Lagu dengan genre lainnya dalam playlistmu.</p>
+        </div>
+        <div class="song-list" id="list-lainnya" aria-busy="true"></div>
+        <div class="empty-state" id="empty-lainnya" hidden>
+          <h3>Belum ada lagu di genre ini.</h3>
+          <p>Upload MP3 dan pilih genre Lainnya.</p>
         </div>
       </section>
     </main>
@@ -113,19 +178,68 @@
     <section class="player-dock" aria-label="Pemutar lagu">
       <div class="player-inner">
         <div class="player-track">
-          <p class="player-label">Sedang dipilih</p>
-          <p class="player-title" id="player-title">Pilih lagu untuk mulai memutar</p>
+          <p class="player-label">Sedang diputar</p>
+          <p class="player-title" id="player-title">Pilih lagu untuk memulai</p>
+          <div class="player-time">
+            <span id="player-time-current">0:00</span>
+            <span class="player-time-separator">/</span>
+            <span id="player-time-duration">0:00</span>
+          </div>
+          <input
+            type="range"
+            id="player-seek"
+            min="0"
+            max="100"
+            value="0"
+            step="any"
+            aria-label="Geser waktu pemutaran"
+          />
           <p class="player-status" id="player-status" role="status" aria-live="polite">
-            Audio diputar langsung dari folder source.
+            Audio diputar langsung dari file lokal.
           </p>
+        </div>
+        <div class="player-controls">
+          <button id="btn-prev" class="icon-button" type="button" aria-label="Lagu sebelumnya">
+            <span class="icon">&#9664;</span>
+          </button>
+          <button id="btn-play" class="play-button" type="button" aria-label="Putar">
+            <span class="icon">&#9658;</span>
+          </button>
+          <button id="btn-next" class="icon-button" type="button" aria-label="Lagu berikutnya">
+            <span class="icon">&#9654;</span>
+          </button>
+          <div class="player-visual">
+            <canvas
+              id="player-visualizer"
+              width="220"
+              height="44"
+              aria-label="Visualisasi pemutaran"
+              role="img"
+              aria-roledescription="visualisasi audio"
+            ></canvas>
+          </div>
+          <div class="player-volume">
+            <button id="btn-volume" class="icon-button" type="button" aria-label="Volume">
+              <span class="icon">&#128266;</span>
+            </button>
+            <input
+              type="range"
+              id="player-volume"
+              min="0"
+              max="1"
+              step="0.1"
+              value="1"
+              aria-label="Pengaturan volume"
+            />
+          </div>
         </div>
         <audio id="audio-player" preload="none" aria-label="Kontrol pemutaran audio"></audio>
       </div>
     </section>
 
     <footer class="site-footer">
-      <a class="wordmark footer-wordmark" href="#home">sismul</a>
-      <p>Audio bersumber dari file lokal di folder source.</p>
+      <a class="wordmark footer-wordmark" href="#home">LocTune</a>
+      <p>Playlist hanya di memori perangkatmu. Tidak ada file yang dikirim ke server.</p>
     </footer>
   </body>
 </html>

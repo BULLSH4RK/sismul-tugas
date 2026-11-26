@@ -1,141 +1,171 @@
-const songs = [
-  {
-    id: "love-in-the-sky",
-    title: "Love In The Sky",
-    artist: "The Weeknd",
-    file: "the_weeknd_-_love_in_the_sky_(mp3.pm).mp3",
-    cover: "sunset",
-  },
-  {
-    id: "cry-for-me",
-    title: "Cry For Me 2025",
-    artist: "The Weeknd",
-    file: "The_Weeknd_-_Cry_For_Me_2025_(mp3.pm).mp3",
-    cover: "half",
-  },
-  {
-    id: "riot",
-    title: "RIOT",
-    artist: "XXXTENTACION",
-    file: "XXXTENTACION_-_RIOT_(mp3.pm).mp3",
-    cover: "rings",
-  },
-  {
-    id: "look-at-me",
-    title: "Look At Me",
-    artist: "XXXTENTACION",
-    file: "XXXtentacion_-_Look_At_Me_(mp3.pm).mp3",
-    cover: "corner",
-  },
-  {
-    id: "ps-qs",
-    title: "P's & Q's",
-    artist: "Lil Uzi Vert",
-    file: "Lil_Uzi_Vert_-_P_s_Q_s_Prod_By._Don_Cannon_(mp3.pm).mp3",
-    cover: "block",
-  },
-  {
-    id: "cannon",
-    title: "Cannon (feat. Playboi Carti)",
-    artist: "Lil Uzi Vert",
-    file: "Lil_Uzi_Vert_-_Cannon_Feat._Playboi_Carti_(mp3.pm).mp3",
-    cover: "line",
-  },
+const GENRES = [
+  "hiphop",
+  "pop",
+  "rock",
+  "rnb",
+  "jazz",
+  "electronic",
+  "classical",
+  "lainnya",
 ];
 
-const storageKey = "sismul-saved-v1";
-const elements = {
-  audio: document.getElementById("audio-player"),
-  emptyDescription: document.getElementById("empty-description"),
-  emptyState: document.getElementById("empty-state"),
-  emptyTitle: document.getElementById("empty-title"),
-  playerStatus: document.getElementById("player-status"),
-  playerTitle: document.getElementById("player-title"),
-  resetFilters: document.getElementById("reset-filters"),
-  resultStatus: document.getElementById("result-status"),
-  savedToggle: document.getElementById("saved-toggle"),
-  songList: document.getElementById("song-list"),
-  songSearch: document.getElementById("song-search"),
-  storageNotice: document.getElementById("storage-notice"),
-  themeToggle: document.getElementById("theme-toggle"),
+const GENRE_LABELS = {
+  hiphop: "Hip Hop",
+  pop: "Pop",
+  rock: "Rock",
+  rnb: "R&B",
+  jazz: "Jazz",
+  electronic: "Electronic",
+  classical: "Classical",
+  lainnya: "Lainnya",
 };
 
-let savedOnly = false;
-let savedIds = new Set();
-let activeSongId = null;
-let storageAvailable = true;
+const COVER_STYLES = ["sunset", "half", "rings", "corner", "block", "line"];
 
-function showStorageNotice(message) {
-  elements.storageNotice.textContent = message;
-  elements.storageNotice.hidden = false;
+const elements = {
+  audio: document.getElementById("audio-player"),
+  dropzone: document.getElementById("dropzone"),
+  fileInput: document.getElementById("file-input"),
+  uploadMessages: document.getElementById("upload-messages"),
+  dropzoneCount: document.getElementById("dropzone-count"),
+  playerTitle: document.getElementById("player-title"),
+  playerStatus: document.getElementById("player-status"),
+  playerTimeCurrent: document.getElementById("player-time-current"),
+  playerTimeDuration: document.getElementById("player-time-duration"),
+  playerSeek: document.getElementById("player-seek"),
+  playerVolume: document.getElementById("player-volume"),
+  btnPlay: document.getElementById("btn-play"),
+  btnPrev: document.getElementById("btn-prev"),
+  btnNext: document.getElementById("btn-next"),
+  btnVolume: document.getElementById("btn-volume"),
+  themeToggle: document.getElementById("theme-toggle"),
+  visualizer: document.getElementById("player-visualizer"),
+};
+
+let playlist = [];
+let activeIndex = null;
+let audioContext = null;
+let analyser = null;
+let sourceNode = null;
+let animationFrame = null;
+let isSeeking = false;
+let isVolumeMuted = false;
+let lastVolume = 1;
+
+function genreIdFor(genre) {
+  return genre.toLowerCase().replace(/\s+/g, "");
 }
 
-function loadSavedSongs() {
-  try {
-    const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
-    if (!Array.isArray(stored) || stored.some((id) => typeof id !== "string")) {
-      throw new TypeError("Format simpanan Sismul tidak valid.");
+function listElementForGenre(genre) {
+  return document.getElementById(`list-${genreIdFor(genre)}`);
+}
+
+function emptyElementForGenre(genre) {
+  return document.getElementById(`empty-${genreIdFor(genre)}`);
+}
+
+function parseFilename(name) {
+  let base = name;
+  if (base.toLowerCase().endsWith(".mp3")) {
+    base = base.slice(0, -4);
+  }
+
+  let artist = "Artis tidak diketahui";
+  let title = base;
+
+  const separators = [" – ", " - ", "_", "-"];
+  for (const sep of separators) {
+    if (base.includes(sep)) {
+      const parts = base.split(sep);
+      if (parts.length >= 2) {
+        artist = parts[0].trim();
+        title = parts.slice(1).join(sep).trim();
+        if (artist && title) break;
+      }
     }
-
-    const knownIds = new Set(songs.map((song) => song.id));
-    return new Set(stored.filter((id) => knownIds.has(id)));
-  } catch (error) {
-    storageAvailable = false;
-    console.error("Simpanan Sismul tidak dapat dibaca.", error);
-    showStorageNotice("Simpanan browser tidak tersedia. Perubahan hanya berlaku selama halaman ini terbuka.");
-    return new Set();
   }
+
+  if (!artist || artist === base) artist = "Artis tidak diketahui";
+  if (!title) title = base;
+
+  return { artist, title };
 }
 
-function persistSavedSongs() {
-  if (!storageAvailable) return;
+function coverStyleFor(index) {
+  return COVER_STYLES[index % COVER_STYLES.length];
+}
 
-  try {
-    localStorage.setItem(storageKey, JSON.stringify([...savedIds]));
-  } catch (error) {
-    storageAvailable = false;
-    console.error("Simpanan Sismul tidak dapat diperbarui.", error);
-    showStorageNotice("Simpanan browser tidak dapat diperbarui. Perubahan hanya berlaku selama halaman ini terbuka.");
+function addSong(file) {
+  const { artist, title } = parseFilename(file.name);
+  const url = URL.createObjectURL(file);
+  const song = {
+    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(),
+    file,
+    url,
+    title,
+    artist,
+    genre: "lainnya",
+    cover: coverStyleFor(playlist.length),
+    duration: null,
+  };
+  playlist.push(song);
+  return song;
+}
+
+function removeSong(songId) {
+  const index = playlist.findIndex((s) => s.id === songId);
+  if (index === -1) return;
+
+  const song = playlist[index];
+  if (song.url) {
+    URL.revokeObjectURL(song.url);
   }
-}
 
-function getVisibleSongs() {
-  const query = elements.songSearch.value.trim().toLocaleLowerCase("id");
+  const wasActive = activeIndex === index;
+  playlist.splice(index, 1);
 
-  return songs.filter((song) => {
-    const matchesQuery =
-      !query ||
-      song.title.toLocaleLowerCase("id").includes(query) ||
-      song.artist.toLocaleLowerCase("id").includes(query);
-
-    return matchesQuery && (!savedOnly || savedIds.has(song.id));
-  });
-}
-
-function updateSavedToggle() {
-  elements.savedToggle.textContent = savedOnly ? "Semua lagu" : "Simpanan";
-  elements.savedToggle.setAttribute("aria-pressed", String(savedOnly));
-  elements.savedToggle.setAttribute(
-    "aria-label",
-    savedOnly ? "Tampilkan semua lagu" : "Tampilkan lagu tersimpan",
-  );
-}
-
-function updatePlayerSelection() {
-  for (const button of elements.songList.querySelectorAll("[data-action='play']")) {
-    const song = songs.find((item) => item.id === button.dataset.songId);
-    const isPlaying = button.dataset.songId === activeSongId && !elements.audio.paused;
-    button.textContent = isPlaying ? "Jeda" : "Putar";
-    if (song) button.setAttribute("aria-label", `${isPlaying ? "Jeda" : "Putar"} ${song.title}`);
+  if (wasActive) {
+    stopAudio();
+    activeIndex = null;
+  } else if (activeIndex !== null && activeIndex > index) {
+    activeIndex -= 1;
   }
+
+  renderAll();
+  updateTransport();
 }
 
-function renderSongs() {
-  const visibleSongs = getVisibleSongs();
-  elements.songList.replaceChildren();
+function updateSongMeta(songId, fields) {
+  const song = playlist.find((s) => s.id === songId);
+  if (!song) return;
+  Object.assign(song, fields);
+  renderAll();
+}
 
-  for (const song of visibleSongs) {
-    const isSaved = savedIds.has(song.id);
+function setActiveIndex(index) {
+  activeIndex = index;
+  updateTransport();
+}
+
+function getActiveSong() {
+  return activeIndex !== null ? playlist[activeIndex] : null;
+}
+
+function visibleSongsForGenre(genre) {
+  return playlist.filter((s) => s.genre === genre);
+}
+
+function renderGenre(genre) {
+  const listEl = listElementForGenre(genre);
+  const emptyEl = emptyElementForGenre(genre);
+  const songs = visibleSongsForGenre(genre);
+
+  listEl.replaceChildren();
+
+  for (const song of songs) {
+    const isActive = activeIndex !== null && playlist[activeIndex].id === song.id;
+    const isPlaying = isActive && !elements.audio.paused;
+
     const row = document.createElement("article");
     row.className = "song-row";
 
@@ -146,7 +176,9 @@ function renderSongs() {
     playButton.type = "button";
     playButton.dataset.action = "play";
     playButton.dataset.songId = song.id;
-    playButton.setAttribute("aria-label", `Putar ${song.title}`);
+    playButton.dataset.songTitle = song.title;
+    playButton.textContent = isPlaying ? "Jeda" : "Putar";
+    playButton.setAttribute("aria-label", `${isPlaying ? "Jeda" : "Putar"} ${song.title}`);
     playCell.append(playButton);
 
     const cover = document.createElement("div");
@@ -155,112 +187,402 @@ function renderSongs() {
 
     const copy = document.createElement("div");
     copy.className = "song-copy";
-    const artist = document.createElement("p");
-    artist.className = "song-meta";
-    artist.textContent = song.artist;
-    const title = document.createElement("h3");
-    title.textContent = song.title;
-    copy.append(artist, title);
+    const artistEl = document.createElement("p");
+    artistEl.className = "song-meta";
+    artistEl.textContent = song.artist;
+    const titleEl = document.createElement("h3");
+    titleEl.textContent = song.title;
+    copy.append(artistEl, titleEl);
 
     const actions = document.createElement("div");
     actions.className = "song-actions";
-    const saveButton = document.createElement("button");
-    saveButton.className = "text-button";
-    saveButton.type = "button";
-    saveButton.dataset.action = "save";
-    saveButton.dataset.songId = song.id;
-    saveButton.textContent = isSaved ? "Tersimpan" : "Simpan";
-    saveButton.setAttribute("aria-pressed", String(isSaved));
-    saveButton.setAttribute(
-      "aria-label",
-      `${isSaved ? "Hapus" : "Simpan"} ${song.title} ${isSaved ? "dari" : "ke"} simpanan`,
-    );
-    actions.append(saveButton);
+
+    const genreSelect = document.createElement("select");
+    genreSelect.className = "genre-select";
+    genreSelect.name = "genre";
+    genreSelect.dataset.action = "genre";
+    genreSelect.dataset.songId = song.id;
+    for (const g of GENRES) {
+      const option = document.createElement("option");
+      option.value = g;
+      option.textContent = GENRE_LABELS[g];
+      if (g === song.genre) option.selected = true;
+      genreSelect.append(option);
+    }
+
+    const removeButton = document.createElement("button");
+    removeButton.className = "remove-button";
+    removeButton.type = "button";
+    removeButton.dataset.action = "remove";
+    removeButton.dataset.songId = song.id;
+    removeButton.textContent = "Hapus";
+    removeButton.setAttribute("aria-label", `Hapus ${song.title}`);
+
+    actions.append(genreSelect, removeButton);
 
     row.append(playCell, cover, copy, actions);
-    elements.songList.append(row);
+    listEl.append(row);
   }
 
-  elements.songList.hidden = visibleSongs.length === 0;
-  elements.emptyState.hidden = visibleSongs.length !== 0;
-  elements.songList.setAttribute("aria-busy", "false");
-
-  if (savedOnly && visibleSongs.length === 0) {
-    elements.emptyTitle.textContent = "Belum ada lagu tersimpan.";
-    elements.emptyDescription.textContent = "Simpan lagu untuk menemukannya lagi di sini.";
-  } else {
-    elements.emptyTitle.textContent = "Lagu tidak ditemukan.";
-    elements.emptyDescription.textContent = "Periksa ejaan atau coba judul dan artis lain.";
-  }
-
-  elements.resultStatus.textContent = savedOnly
-    ? `${visibleSongs.length} lagu tersimpan.`
-    : `${visibleSongs.length} file MP3.`;
-  updateSavedToggle();
-  updatePlayerSelection();
+  const hasSongs = songs.length > 0;
+  listEl.hidden = !hasSongs;
+  emptyEl.hidden = hasSongs;
+  listEl.setAttribute("aria-busy", "false");
 }
 
-function toggleSavedSong(songId) {
-  if (savedIds.has(songId)) {
-    savedIds.delete(songId);
-  } else {
-    savedIds.add(songId);
+function renderAll() {
+  for (const genre of GENRES) {
+    renderGenre(genre);
   }
-
-  persistSavedSongs();
-  renderSongs();
+  updateDropzoneCount();
+  updateTransport();
 }
 
-async function playSong(song) {
-  if (activeSongId === song.id && !elements.audio.paused) {
+function updateDropzoneCount() {
+  elements.dropzoneCount.textContent = `${playlist.length} file siap diputar`;
+  elements.dropzoneCount.hidden = playlist.length === 0;
+}
+
+function showUploadMessage(message, type = "info") {
+  elements.uploadMessages.textContent = message;
+  elements.uploadMessages.className = `upload-message ${type}`;
+  elements.uploadMessages.hidden = false;
+  setTimeout(() => {
+    elements.uploadMessages.hidden = true;
+  }, 5000);
+}
+
+function handleFiles(fileList) {
+  if (!fileList || fileList.length === 0) return;
+
+  let added = 0;
+  let rejected = 0;
+
+  for (const file of fileList) {
+    if (file.type !== "audio/mpeg" && !file.name.toLowerCase().endsWith(".mp3")) {
+      rejected += 1;
+      continue;
+    }
+    addSong(file);
+    added += 1;
+  }
+
+  renderAll();
+
+  if (added > 0 && rejected > 0) {
+    showUploadMessage(`${added} file ditambahkan, ${rejected} file bukan MP3 dan diabaikan.`);
+  } else if (added > 0) {
+    showUploadMessage(`${added} file MP3 ditambahkan ke playlist.`);
+  } else if (rejected > 0) {
+    showUploadMessage(`${rejected} file bukan MP3 dan diabaikan.`, "error");
+  }
+}
+
+elements.dropzone.addEventListener("click", () => {
+  elements.fileInput.value = "";
+  elements.fileInput.click();
+});
+
+elements.dropzone.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  elements.dropzone.classList.add("dragover");
+});
+
+elements.dropzone.addEventListener("dragleave", () => {
+  elements.dropzone.classList.remove("dragover");
+});
+
+elements.dropzone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  elements.dropzone.classList.remove("dragover");
+  handleFiles(event.dataTransfer.files);
+});
+
+elements.fileInput.addEventListener("change", (event) => {
+  handleFiles(event.target.files);
+  event.target.value = "";
+});
+
+// ---- Audio / transport ----
+
+function initAudio() {
+  if (!audioContext) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (AudioContext) {
+      audioContext = new AudioContext();
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.connect(audioContext.destination);
+    }
+  }
+  if (audioContext && audioContext.state === "suspended") {
+    audioContext.resume();
+  }
+}
+
+function connectVisualizer() {
+  if (!audioContext || !analyser || !audioContext.createMediaElementSource) return;
+  disconnectVisualizer();
+  sourceNode = audioContext.createMediaElementSource(elements.audio);
+  sourceNode.connect(analyser);
+  analyser.connect(audioContext.destination);
+}
+
+function disconnectVisualizer() {
+  if (sourceNode) {
+    try { sourceNode.disconnect(); } catch (e) {}
+    sourceNode = null;
+  }
+}
+
+function startVisualizer() {
+  cancelAnimationFrame(animationFrame);
+  if (!analyser) return;
+  const canvas = elements.visualizer;
+  const ctx = canvas.getContext("2d");
+  const bufferLength = analyser.frequencyBinCount;
+  const dataArray = new Uint8Array(bufferLength);
+  const width = canvas.width;
+  const height = canvas.height;
+  const barWidth = (width / bufferLength) * 2.5;
+
+  function draw() {
+    if (elements.audio.paused) {
+      cancelAnimationFrame(animationFrame);
+      return;
+    }
+    animationFrame = requestAnimationFrame(draw);
+    analyser.getByteFrequencyData(dataArray);
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = "#a9432b";
+    for (let i = 0; i < bufferLength; i++) {
+      const barHeight = dataArray[i] / 2;
+      ctx.fillRect(i * barWidth, height - barHeight, barWidth, barHeight);
+    }
+  }
+  draw();
+}
+
+function stopVisualizer() {
+  cancelAnimationFrame(animationFrame);
+  const canvas = elements.visualizer;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+function formatTime(seconds) {
+  if (!seconds || seconds < 0 || !isFinite(seconds)) return "0:00";
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${s < 10 ? "0" : ""}${s}`;
+}
+
+function updateTimeDisplay() {
+  const audio = elements.audio;
+  elements.playerTimeCurrent.textContent = formatTime(audio.currentTime);
+  elements.playerTimeDuration.textContent = formatTime(audio.duration);
+  if (!isSeeking && audio.duration) {
+    elements.playerSeek.max = audio.duration;
+    elements.playerSeek.value = audio.currentTime;
+  }
+}
+
+function updateTransport() {
+  const song = getActiveSong();
+  const isPlaying = song && !elements.audio.paused;
+
+  elements.btnPlay.textContent = isPlaying ? "⏸" : "▶";
+  elements.btnPlay.setAttribute("aria-label", isPlaying ? "Jeda" : "Putar");
+  elements.btnPrev.disabled = playlist.length === 0;
+  elements.btnNext.disabled = playlist.length === 0;
+
+  const activeSong = getActiveSong();
+  for (const button of document.querySelectorAll("button[data-action='play']")) {
+    const songId = button.dataset.songId;
+    const isActiveSong = activeSong && songId === activeSong.id;
+    const isPlayingButton = isActiveSong && !elements.audio.paused;
+    button.textContent = isPlayingButton ? "Jeda" : "Putar";
+    button.setAttribute("aria-label", `${isPlayingButton ? "Jeda" : "Putar"} ${button.dataset.songTitle || ""}`);
+  }
+
+  if (song) {
+    elements.playerTitle.textContent = `${song.title} / ${song.artist}`;
+    elements.playerStatus.textContent = isPlaying
+      ? "Sedang diputar dari file lokal."
+      : "Pemutaran dijeda.";
+  } else {
+    elements.playerTitle.textContent = "Pilih lagu untuk memulai";
+    elements.playerStatus.textContent = "Audio diputar langsung dari file lokal.";
+  }
+
+  if (isPlaying) {
+    startVisualizer();
+  } else {
+    stopVisualizer();
+  }
+}
+
+function playSong(song) {
+  if (!song) return;
+
+  initAudio();
+  connectVisualizer();
+
+  if (activeIndex !== null && playlist[activeIndex].id === song.id && !elements.audio.paused) {
     elements.audio.pause();
     return;
   }
 
-  if (activeSongId !== song.id) {
-    activeSongId = song.id;
-    elements.audio.controls = true;
-    elements.playerTitle.textContent = `${song.title} / ${song.artist}`;
-    elements.playerStatus.textContent = "Memuat file audio...";
-    elements.audio.src = new URL(`./source/${encodeURIComponent(song.file)}`, document.baseURI).href;
+  const index = playlist.findIndex((s) => s.id === song.id);
+  if (index === -1) return;
+  activeIndex = index;
+
+  elements.audio.src = song.url;
+  elements.playerTitle.textContent = `${song.title} / ${song.artist}`;
+  elements.playerStatus.textContent = "Memuat file audio...";
+
+  renderAll();
+
+  elements.audio.play().catch((error) => {
+    console.error("Pemutaran gagal:", error);
+    elements.playerStatus.textContent = "Pemutaran gagal. Tekan tombol Putar pada pemutar.";
+  });
+}
+
+function togglePlay() {
+  const song = getActiveSong();
+  if (!song) {
+    const first = playlist[0];
+    if (first) {
+      playSong(first);
+    }
+    return;
   }
 
-  renderSongs();
-
-  try {
-    await elements.audio.play();
-  } catch (error) {
-    console.error(`File audio "${song.file}" tidak dapat diputar.`, error);
-    elements.playerStatus.textContent =
-      "Pemutaran gagal. Pastikan file tersedia dan coba tekan Putar pada pemutar.";
+  if (elements.audio.paused) {
+    elements.audio.play().catch((error) => {
+      console.error("Pemutaran gagal:", error);
+      elements.playerStatus.textContent = "Pemutaran gagal. Tekan tombol Putar pada pemutar.";
+    });
+  } else {
+    elements.audio.pause();
   }
 }
 
-elements.songList.addEventListener("click", (event) => {
+function playNext() {
+  if (playlist.length === 0) return;
+  const nextIndex = (activeIndex === null || activeIndex >= playlist.length - 1) ? 0 : activeIndex + 1;
+  playSong(playlist[nextIndex]);
+}
+
+function playPrev() {
+  if (playlist.length === 0) return;
+  const prevIndex = activeIndex === null || activeIndex <= 0 ? playlist.length - 1 : activeIndex - 1;
+  playSong(playlist[prevIndex]);
+}
+
+function stopAudio() {
+  elements.audio.pause();
+  elements.audio.src = "";
+  stopVisualizer();
+  updateTransport();
+}
+
+elements.btnPlay.addEventListener("click", togglePlay);
+elements.btnPrev.addEventListener("click", playPrev);
+elements.btnNext.addEventListener("click", playNext);
+
+elements.btnVolume.addEventListener("click", () => {
+  if (elements.audio.muted || elements.audio.volume === 0) {
+    elements.audio.muted = false;
+    elements.audio.volume = lastVolume > 0 ? lastVolume : 1;
+    elements.playerVolume.value = elements.audio.volume;
+    isVolumeMuted = false;
+  } else {
+    lastVolume = elements.audio.volume;
+    elements.audio.muted = true;
+    elements.audio.volume = 0;
+    elements.playerVolume.value = 0;
+    isVolumeMuted = true;
+  }
+});
+
+elements.playerVolume.addEventListener("input", () => {
+  const val = parseFloat(elements.playerVolume.value);
+  elements.audio.volume = val;
+  elements.audio.muted = val === 0;
+  isVolumeMuted = val === 0;
+  if (val > 0) lastVolume = val;
+});
+
+elements.playerSeek.addEventListener("input", () => {
+  isSeeking = true;
+  elements.audio.currentTime = parseFloat(elements.playerSeek.value);
+});
+
+elements.playerSeek.addEventListener("change", () => {
+  isSeeking = false;
+});
+
+elements.audio.addEventListener("loadedmetadata", () => {
+  updateTimeDisplay();
+  if (getActiveSong()) {
+    getActiveSong().duration = elements.audio.duration;
+  }
+});
+
+elements.audio.addEventListener("timeupdate", updateTimeDisplay);
+elements.audio.addEventListener("play", () => {
+  updateTransport();
+});
+elements.audio.addEventListener("pause", () => {
+  updateTransport();
+});
+elements.audio.addEventListener("ended", () => {
+  playNext();
+});
+elements.audio.addEventListener("error", () => {
+  elements.playerStatus.textContent = "File audio tidak dapat dibuka.";
+  updateTransport();
+});
+
+// ---- Click delegation on song lists ----
+
+document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element)) return;
   const button = event.target.closest("button[data-action]");
   if (!button) return;
 
-  const song = songs.find((item) => item.id === button.dataset.songId);
+  const songId = button.dataset.songId;
+  const song = playlist.find((s) => s.id === songId);
   if (!song) return;
 
-  if (button.dataset.action === "save") {
-    toggleSavedSong(song.id);
-  } else if (button.dataset.action === "play") {
-    void playSong(song);
+  if (button.dataset.action === "play") {
+    playSong(song);
+  } else if (button.dataset.action === "remove") {
+    removeSong(songId);
+  } else if (button.dataset.action === "genre") {
+    updateSongMeta(songId, { genre: button.value });
   }
 });
 
-elements.songSearch.addEventListener("input", renderSongs);
-elements.savedToggle.addEventListener("click", () => {
-  savedOnly = !savedOnly;
-  renderSongs();
+// ---- Genre nav scroll ----
+
+document.querySelectorAll(".genre-nav a").forEach((link) => {
+  link.addEventListener("click", (event) => {
+    const targetId = link.getAttribute("href");
+    if (targetId && targetId.startsWith("#")) {
+      event.preventDefault();
+      const target = document.querySelector(targetId);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+  });
 });
-elements.resetFilters.addEventListener("click", () => {
-  savedOnly = false;
-  elements.songSearch.value = "";
-  renderSongs();
-});
+
+// ---- Theme toggle ----
+
 elements.themeToggle.addEventListener("click", () => {
   const isDark = document.documentElement.dataset.theme !== "dark";
   document.documentElement.dataset.theme = isDark ? "dark" : "light";
@@ -272,26 +594,6 @@ elements.themeToggle.addEventListener("click", () => {
   );
 });
 
-elements.audio.addEventListener("play", () => {
-  elements.playerStatus.textContent = "Sedang diputar dari file lokal.";
-  updatePlayerSelection();
-});
-elements.audio.addEventListener("pause", () => {
-  if (activeSongId) elements.playerStatus.textContent = "Pemutaran dijeda.";
-  updatePlayerSelection();
-});
-elements.audio.addEventListener("ended", () => {
-  elements.playerStatus.textContent = "Lagu selesai diputar.";
-  updatePlayerSelection();
-});
-elements.audio.addEventListener("error", () => {
-  elements.playerStatus.textContent =
-    "File audio tidak dapat dibuka. Pastikan file masih ada di folder source.";
-  updatePlayerSelection();
-});
-elements.audio.addEventListener("waiting", () => {
-  elements.playerStatus.textContent = "Menunggu data audio...";
-});
+// ---- Init ----
 
-savedIds = loadSavedSongs();
-renderSongs();
+renderAll();
